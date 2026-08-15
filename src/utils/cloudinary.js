@@ -32,4 +32,33 @@ const uploadOnCloudinary=async (localFilePath)=>{
 //             function(error,result){console.log(result);});
 
 
-export {uploadOnCloudinary}
+ const deleteOnCloudinaryVideo = async (oldFilePublicId) => {
+  try {
+    if(!oldFilePublicId) return null;
+    // delete the file on cloudinary.
+    const public_id = oldFilePublicId.split("/").pop().split(".")[0]
+    const response = await cloudinary.uploader.destroy(public_id, { invalidate: true, resource_type: 'video'});
+    console.log("File deleted on cloudinary", oldFilePublicId, "public_id", public_id);
+    return response;
+  } 
+  catch (error) {
+    return error;
+  }
+};
+
+const deleteOnCloudinaryImage = async (oldFilePublicId) => {
+  try {
+    if(!oldFilePublicId) return null;
+    // delete the file on cloudinary.
+    const public_id = oldFilePublicId.split("/").pop().split(".")[0]
+    const response = await cloudinary.uploader.destroy(public_id, { invalidate: true, resource_type: 'raw'});
+    console.log("File deleted on cloudinary", oldFilePublicId, "public_id", public_id);
+    return response;
+  } 
+  catch (error) {
+    return error;
+  }
+};
+
+// for image resource-type raw
+export {uploadOnCloudinary, deleteOnCloudinaryVideo, deleteOnCloudinaryImage}

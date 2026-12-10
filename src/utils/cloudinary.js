@@ -8,6 +8,17 @@ cloudinary.config({
     api_secret: process.env.CLOUDINARY_API_SECRET // Click 'View API Keys' above to copy your API secret
 });
 
+// removes the temporary local file only if it still exists
+const removeLocalFile = (localFilePath)=>{
+    try {
+        if(localFilePath && fs.existsSync(localFilePath)){
+            fs.unlinkSync(localFilePath)
+        }
+    } catch (error) {
+        console.log("Could not remove temp file",localFilePath,error.message)
+    }
+}
+
 const uploadOnCloudinary=async (localFilePath)=>{
     try {
         if(!localFilePath) return null
@@ -16,23 +27,19 @@ const uploadOnCloudinary=async (localFilePath)=>{
             resource_type:"auto"
         })
         //file has been uploaded successfully
-        // console.log("file is uploaded on cloudinary",response.url);
-        fs.unlinkSync(localFilePath)
-        return response;
+        removeLocalFile(localFilePath)
+        // always hand back the https link so images work on https websites
+        return { ...response, url: response.secure_url || response.url };
         
     } catch (error) {
-        fs.unlinkSync(localFilePath) //remove the locall saved temporary file as the upload option failed 
+        console.log("Cloudinary upload failed:",error.message)
+        removeLocalFile(localFilePath) //remove the locally saved temporary file as the upload failed
         return null;
     }
 
 }
 
-// cloudinary.v2.uploader.upload('https://res.cloudinary.com/demo/image/upload/getting-started/shoes.jpg', 
-//             {public_id: 'shoes'},
-//             function(error,result){console.log(result);});
-
-
- const deleteOnCloudinaryVideo = async (oldFilePublicId) => {
+const deleteOnCloudinaryVideo = async (oldFilePublicId) => {
   try {
     if(!oldFilePublicId) return null;
     // delete the file on cloudinary.
@@ -42,6 +49,7 @@ const uploadOnCloudinary=async (localFilePath)=>{
     return response;
   } 
   catch (error) {
+    console.log("Cloudinary video delete failed:",error.message)
     return error;
   }
 };
@@ -51,14 +59,14 @@ const deleteOnCloudinaryImage = async (oldFilePublicId) => {
     if(!oldFilePublicId) return null;
     // delete the file on cloudinary.
     const public_id = oldFilePublicId.split("/").pop().split(".")[0]
-    const response = await cloudinary.uploader.destroy(public_id, { invalidate: true, resource_type: 'raw'});
+    const response = await cloudinary.uploader.destroy(public_id, { invalidate: true, resource_type: 'image'});
     console.log("File deleted on cloudinary", oldFilePublicId, "public_id", public_id);
     return response;
   } 
   catch (error) {
+    console.log("Cloudinary image delete failed:",error.message)
     return error;
   }
 };
 
-// for image resource-type raw
 export {uploadOnCloudinary, deleteOnCloudinaryVideo, deleteOnCloudinaryImage}

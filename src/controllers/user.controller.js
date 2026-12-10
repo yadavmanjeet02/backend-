@@ -1,10 +1,34 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { ApiError } from "../utils/apiError.js";
+import { ApiError } from "../utils/ApiError.js";
 import { User } from "../models/user.model.js";
 import { uploadOnCloudinary } from "../utils/cloudinary.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
+import fs from "fs";
 
+// cookies: secure + cross-site only in production (needed for Vercel frontend + Render backend)
+const cookieOptions = ()=>{
+    const isProduction = process.env.NODE_ENV === "production"
+    return {
+        httpOnly:true,
+        secure:isProduction,
+        sameSite:isProduction ? "none" : "lax"
+    }
+}
+
+// deletes temp files saved by multer when a request fails before they reach Cloudinary
+const removeTempFiles = (...filePaths)=>{
+    filePaths.forEach((filePath)=>{
+        try {
+            if(filePath && fs.existsSync(filePath)){
+                fs.unlinkSync(filePath)
+            }
+        } catch (error) {
+            console.log("Could not remove temp file",filePath,error.message)
+        }
+    })
+}
 
 const generateAccessAndRefreshTokens= async(userId)=>{
     try {
@@ -35,40 +59,43 @@ const registerUser = asyncHandler(async (req,res)=>{
     //return response
 
     const {fullname,username,email,password} = req.body
-    // console.log("email:",email)
 
-    // if(fullname===""){
-    //     throw new ApiError()
-
-    // } we can write tese for all fields now a simpler
-
-    if(
-        [fullname,username,email,password].some((field)=> 
-        field?.trim()==="")
-    ){
-        throw new ApiError(400,"All fields are required")
-    }
-
-    const existedUser=await User.findOne({
-        $or:[{ username },{ email }] 
-    })
-    
-    if(existedUser){
-        throw new ApiError(409,"User with email or username already exists")
-    }
-
-    const avatarLocalPath=req.files?.avatar[0]?.path;
+    const avatarLocalPath=req.files?.avatar?.[0]?.path;
     const coverimageLocalPath = req.files?.coverimage?.[0]?.path
 
-    if(!avatarLocalPath){
-        throw new ApiError(400,"Avatar file is required")
+    try {
+        if(
+            [fullname,username,email,password].some((field)=> 
+            typeof field!=="string" || field.trim()==="")
+        ){
+            throw new ApiError(400,"All fields are required")
+        }
+
+        if(password.length<6){
+            throw new ApiError(400,"Password must be at least 6 characters")
+        }
+
+        const existedUser=await User.findOne({
+            $or:[{ username: username.toLowerCase() },{ email }] 
+        })
+        
+        if(existedUser){
+            throw new ApiError(409,"User with email or username already exists")
+        }
+
+        if(!avatarLocalPath){
+            throw new ApiError(400,"Avatar file is required")
+        }
+    } catch (error) {
+        removeTempFiles(avatarLocalPath,coverimageLocalPath)
+        throw error
     }
 
     const avatar =await uploadOnCloudinary(avatarLocalPath)
     const coverimage=await uploadOnCloudinary(coverimageLocalPath)
 
     if(!avatar){
-        throw new ApiError(400,"Avatar file is required")
+        throw new ApiError(400,"Error while uploading avatar")
     }
     
     const user=await User.create({
@@ -108,6 +135,11 @@ const loginUser=asyncHandler(async (req,res)=>{
         throw new ApiError(400,"username or email is required")
 
     }
+
+    if(!password){
+        throw new ApiError(400,"password is required")
+    }
+
     const user=await User.findOne({
         $or:[{email},{username}]
     })
@@ -127,10 +159,7 @@ const loginUser=asyncHandler(async (req,res)=>{
     const loggedInUser=await User.findById(user._id).select("-password -refreshToken")
 
     //cookies
-    const options={
-        httpOnly:true,
-        secure:true
-    }
+    const options=cookieOptions()
 
     return res
     .status(200)
@@ -154,17 +183,14 @@ const logoutUser=asyncHandler(async(req,res)=>{
     await User.findByIdAndUpdate(
         req.user._id,
         {
-            $set:{
-                refreshToken:undefined
+            $unset:{
+                refreshToken:1
             }
         },{
             new:true
         }
     )
-    const options={
-        httpOnly:true,
-        secure:true
-    }
+    const options=cookieOptions()
 
     return res
     .status(200)
@@ -178,7 +204,7 @@ const logoutUser=asyncHandler(async(req,res)=>{
 
 const refreshaccessToken=asyncHandler(async(req,res)=>{
 
-    const incomingRefreshToken = req.cookies.refreshToken || req.body.refreshToken
+    const incomingRefreshToken = req.cookies?.refreshToken || req.body?.refreshToken
 
     if(!incomingRefreshToken){
         throw new ApiError(401,"unauthorized request")
@@ -187,7 +213,7 @@ const refreshaccessToken=asyncHandler(async(req,res)=>{
     try {
         const decodedToken=jwt.verify(incomingRefreshToken,process.env.REFRESH_TOKEN_SECRET)
     
-        const user=User.findById(decodedToken?._id)
+        const user=await User.findById(decodedToken?._id)
     
         if(!user){
             throw new ApiError(401,"Invalid refresh Token")
@@ -197,21 +223,18 @@ const refreshaccessToken=asyncHandler(async(req,res)=>{
             throw new ApiError(401,"Refresh Token is expired or used ")
         }
         
-        const options={
-            httpOnly:true,
-            secure:true
-        }
+        const options=cookieOptions()
     
-        const {accessToken,newrefreshToken}=await generateAccessAndRefreshTokens(user._id)
+        const {accessToken,refreshToken:newRefreshToken}=await generateAccessAndRefreshTokens(user._id)
     
         return res
         .status(200)
         .cookie("accessToken",accessToken,options)
-        .cookie("refreshToken",newrefreshToken,options)
+        .cookie("refreshToken",newRefreshToken,options)
         .json(
             new ApiResponse(
                 200,
-                {accessToken,refreshToken:newrefreshToken},
+                {accessToken,refreshToken:newRefreshToken},
                 "Access Token Refreshed"
             )
         )
@@ -226,6 +249,14 @@ const refreshaccessToken=asyncHandler(async(req,res)=>{
 const changecurrentPassword=asyncHandler(async(req,res)=>{
 
     const {oldPassword,newPassword}=req.body
+
+    if(!oldPassword || !newPassword){
+        throw new ApiError(400,"oldPassword and newPassword are required")
+    }
+
+    if(newPassword.length<6){
+        throw new ApiError(400,"Password must be at least 6 characters")
+    }
 
     const user=await User.findById(req.user?._id)
 

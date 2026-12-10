@@ -73,8 +73,9 @@ web_modules/
 .env
 .env.test
 .env.production
+.env.local
 
-# parcel-bundler cache (https://parceljs.org/)
+# parcel-bundler cache
 .cache
 .parcel-cache
 
@@ -117,4 +118,6 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
-# End of https://mrkandreev.name/snippets/gitignore-generator/#Node
+# Temporary uploads (keep the folder itself via .gitkeep)
+public/temp/*
+!public/temp/.gitkeep

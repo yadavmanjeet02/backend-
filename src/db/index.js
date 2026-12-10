@@ -1,10 +1,12 @@
 import mongoose from "mongoose";
-import { DB_NAME } from "../contents.js";
 
 const connectDB = async ()=>{
     try {
-        const connectionInstance =await mongoose.connect(`${process.env.MONGODB_URI}/${DB_NAME}`)
-        console.log(`\n MongoDB connected !! DB HOST: ${connectionInstance.connection.host}`)
+        if(!process.env.MONGODB_URI){
+            throw new Error("MONGODB_URI is not set in the .env file")
+        }
+        const connectionInstance =await mongoose.connect(process.env.MONGODB_URI)
+        console.log(`\n MongoDB connected !! DB HOST: ${connectionInstance.connection.host} | DB NAME: ${connectionInstance.connection.name}`)
     } catch (error) {
         console.log("MongoDb connection error",error)
         process.exit(1)

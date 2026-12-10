@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { Category } from "../models/category.model.js";
+import { Product } from "../models/product.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
@@ -129,10 +130,18 @@ const deleteCategory = asyncHandler(async(req,res)=>{
         throw new ApiError(400,"Invalid category id")
     }
 
-    const category = await Category.findByIdAndDelete(categoryId)
+    const category = await Category.findById(categoryId)
     if(!category){
         throw new ApiError(404,"Category not found")
     }
+
+    // do not leave products pointing at a category that no longer exists
+    const productCount = await Product.countDocuments({category:categoryId})
+    if(productCount>0){
+        throw new ApiError(409,`Cannot delete: ${productCount} product(s) still use this category. Move or delete them first.`)
+    }
+
+    await Category.findByIdAndDelete(categoryId)
 
     return res.status(200).json(
         new ApiResponse(200,{},"Category deleted successfully")

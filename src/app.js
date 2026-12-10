@@ -8,6 +8,7 @@ import { ApiResponse } from "./utils/ApiResponse.js"
 import userRouter from "./routes/user.routes.js"
 import categoryRouter from "./routes/category.routes.js"
 import productRouter from "./routes/product.routes.js"
+import cartRouter from "./routes/cart.routes.js"
 
 const app=express()
 
@@ -45,6 +46,7 @@ app.get("/api/v1/health",(req,res)=>{
 app.use("/api/v1/users", userRouter)
 app.use("/api/v1/categories", categoryRouter)
 app.use("/api/v1/products", productRouter)
+app.use("/api/v1/cart", cartRouter)
 
 // unknown route -> 404 JSON
 app.use((req,res,next)=>{

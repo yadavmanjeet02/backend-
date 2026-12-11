@@ -5,6 +5,7 @@ import { Product } from "../models/product.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import { restoreStock } from "../utils/stock.js";
 
 // flat shipping charge in rupees; change this one number to charge for delivery
 const SHIPPING_PRICE = 0
@@ -46,15 +47,6 @@ const validateShippingAddress = (address)=>{
     }
 
     return shipping
-}
-
-// puts stock back for the given items ({product, quantity})
-const restoreStock = async(items)=>{
-    await Promise.all(
-        items.map((item)=>
-            Product.updateOne({_id:item.product},{$inc:{stock:item.quantity}})
-        )
-    )
 }
 
 const createOrder = asyncHandler(async(req,res)=>{
@@ -201,18 +193,31 @@ const cancelOrder = asyncHandler(async(req,res)=>{
         throw new ApiError(400,"Invalid order id")
     }
 
-    // the status check and the change happen in one atomic step
+    // the status check and the change happen in one atomic step;
+    // orders already paid online cannot be cancelled here because they need a refund
     const order = await Order.findOneAndUpdate(
-        {_id:orderId,user:req.user._id,orderStatus:{$in:CANCELLABLE_STATUSES}},
+        {
+            _id:orderId,
+            user:req.user._id,
+            orderStatus:{$in:CANCELLABLE_STATUSES},
+            paymentStatus:{$ne:"paid"}
+        },
         {$set:{orderStatus:"cancelled",cancelledAt:new Date()}},
         {returnDocument:"after"}
     )
 
     if(!order){
-        const exists = await Order.exists({_id:orderId,user:req.user._id})
-        if(!exists){
+        const existing = await Order.findOne({_id:orderId,user:req.user._id})
+            .select("paymentStatus orderStatus")
+
+        if(!existing){
             throw new ApiError(404,"Order not found")
         }
+
+        if(existing.paymentStatus==="paid" && CANCELLABLE_STATUSES.includes(existing.orderStatus)){
+            throw new ApiError(409,"This order was paid online. Please contact support to cancel it and get a refund.")
+        }
+
         throw new ApiError(409,"This order can no longer be cancelled")
     }
 

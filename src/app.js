@@ -12,6 +12,7 @@ import cartRouter from "./routes/cart.routes.js"
 import orderRouter from "./routes/order.routes.js"
 import paymentRouter from "./routes/payment.routes.js"
 import adminRouter from "./routes/admin.routes.js"
+import addressRouter from "./routes/address.routes.js"
 
 const app=express()
 
@@ -53,6 +54,7 @@ app.use("/api/v1/cart", cartRouter)
 app.use("/api/v1/orders", orderRouter)
 app.use("/api/v1/payments", paymentRouter)
 app.use("/api/v1/admin", adminRouter)
+app.use("/api/v1/addresses", addressRouter)
 
 // unknown route -> 404 JSON
 app.use((req,res,next)=>{

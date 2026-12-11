@@ -74,8 +74,8 @@ const userSchema = new Schema({
         index:true
     },
     avatar:{
-        type:String,//cloudinary url
-        required:true,
+        type:String,//cloudinary url, optional
+        default:""
         
     },
     coverimage:{

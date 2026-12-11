@@ -51,8 +51,7 @@ const registerUser = asyncHandler(async (req,res)=>{
     //get user details from frontend
     //validation-not empty
     //check if user already exist:username ,email
-    //check for images,check for avatar
-    //upload them to cloudinary,avatar
+    //upload avatar and cover image to cloudinary if they were sent (both are optional)
     //create user object-create entry in db
     //remove password and refresh token field from response
     //check for user reation
@@ -82,26 +81,32 @@ const registerUser = asyncHandler(async (req,res)=>{
         if(existedUser){
             throw new ApiError(409,"User with email or username already exists")
         }
-
-        if(!avatarLocalPath){
-            throw new ApiError(400,"Avatar file is required")
-        }
     } catch (error) {
         removeTempFiles(avatarLocalPath,coverimageLocalPath)
         throw error
     }
 
-    const avatar =await uploadOnCloudinary(avatarLocalPath)
-    const coverimage=await uploadOnCloudinary(coverimageLocalPath)
+    // uploadOnCloudinary removes each temp file itself, whether the upload works or not
+    let avatarUrl = ""
+    if(avatarLocalPath){
+        const avatar = await uploadOnCloudinary(avatarLocalPath)
+        if(!avatar){
+            removeTempFiles(coverimageLocalPath)
+            throw new ApiError(400,"Error while uploading avatar")
+        }
+        avatarUrl = avatar.url
+    }
 
-    if(!avatar){
-        throw new ApiError(400,"Error while uploading avatar")
+    let coverimageUrl = ""
+    if(coverimageLocalPath){
+        const coverimage = await uploadOnCloudinary(coverimageLocalPath)
+        coverimageUrl = coverimage?.url || ""
     }
     
     const user=await User.create({
         fullname,
-        avatar:avatar.url,
-        coverimage:coverimage?.url||"",
+        avatar:avatarUrl,
+        coverimage:coverimageUrl,
         email,
         password,
         username:username.toLowerCase()
@@ -116,7 +121,7 @@ const registerUser = asyncHandler(async (req,res)=>{
     }
     
     return res.status(201).json(
-        new ApiResponse(200,createdUser,"User registered Successfully")
+        new ApiResponse(201,createdUser,"User registered Successfully")
     )
 
 })

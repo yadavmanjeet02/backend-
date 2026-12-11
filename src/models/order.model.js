@@ -1,0 +1,139 @@
+import mongoose, {Schema} from "mongoose";
+
+const orderItemSchema = new Schema({
+    product:{
+        type:Schema.Types.ObjectId,
+        ref:"Product",
+        required:true
+    },
+    name:{
+        type:String,
+        required:true
+    },
+    price:{
+        type:Number,
+        required:true,
+        min:0
+    },
+    quantity:{
+        type:Number,
+        required:true,
+        min:1
+    },
+    image:{
+        type:String,
+        default:null
+    }
+},{_id:false})
+
+const shippingAddressSchema = new Schema({
+    fullName:{
+        type:String,
+        required:true,
+        trim:true
+    },
+    phone:{
+        type:String,
+        required:true,
+        trim:true
+    },
+    addressLine1:{
+        type:String,
+        required:true,
+        trim:true
+    },
+    addressLine2:{
+        type:String,
+        trim:true,
+        default:""
+    },
+    city:{
+        type:String,
+        required:true,
+        trim:true
+    },
+    state:{
+        type:String,
+        required:true,
+        trim:true
+    },
+    postalCode:{
+        type:String,
+        required:true,
+        trim:true
+    },
+    country:{
+        type:String,
+        default:"India",
+        trim:true
+    }
+},{_id:false})
+
+const orderSchema = new Schema({
+    user:{
+        type:Schema.Types.ObjectId,
+        ref:"User",
+        required:true,
+        index:true
+    },
+    items:{
+        type:[orderItemSchema],
+        required:true
+    },
+    shippingAddress:{
+        type:shippingAddressSchema,
+        required:true
+    },
+    itemsTotal:{
+        type:Number,
+        required:true,
+        min:0
+    },
+    shippingPrice:{
+        type:Number,
+        required:true,
+        min:0,
+        default:0
+    },
+    totalAmount:{
+        type:Number,
+        required:true,
+        min:0
+    },
+    paymentMethod:{
+        type:String,
+        enum:["cod","razorpay"],
+        required:true
+    },
+    paymentStatus:{
+        type:String,
+        enum:["pending","paid","failed","refunded"],
+        default:"pending"
+    },
+    razorpayOrderId:{
+        type:String
+    },
+    razorpayPaymentId:{
+        type:String
+    },
+    orderStatus:{
+        type:String,
+        enum:["pending","processing","shipped","delivered","cancelled"],
+        default:"pending",
+        index:true
+    },
+    paidAt:{
+        type:Date
+    },
+    deliveredAt:{
+        type:Date
+    },
+    cancelledAt:{
+        type:Date
+    }
+},
+{
+    timestamps:true
+})
+
+export const Order = mongoose.model("Order",orderSchema)

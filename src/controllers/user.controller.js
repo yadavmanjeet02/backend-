@@ -306,8 +306,9 @@ const updateAccountDetails=asyncHandler(async(req,res)=>{
                 email:email
             }
         },
-        {new:true}
-    ).select("-password")
+        {returnDocument:"after"}
+    ).select("-password -refreshToken")
+
     
     return res
     .status(200)
@@ -339,8 +340,8 @@ const updateUserAvatar=asyncHandler(async(req,res)=>{
                 avatar:avatar.url
             }
         },
-        {new:true}
-    ).select("-password")
+        {returnDocument:"after"}
+    ).select("-password -refreshToken")
     
     return res
     .status(200)
@@ -372,8 +373,8 @@ const updateUserCoverImage=asyncHandler(async(req,res)=>{
                 coverimage:coverimage.url
             }
         },
-        {new:true}
-    ).select("-password")
+        {returnDocument:"after"}
+    ).select("-password -refreshToken")
     
     return res
     .status(200)

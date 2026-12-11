@@ -30,7 +30,8 @@ app.use(cors({
 
 app.use(express.json({limit:"10kb"}))
 app.use(express.urlencoded({extended:true,limit:"16kb"}))
-app.use(express.static("public"))
+// the website itself (HTML, CSS, JS) is served from the frontend folder
+app.use(express.static("frontend"))
 app.use(cookieParser())
 
 // Express 5 leaves req.body undefined when no body is sent; default it so destructuring never crashes
